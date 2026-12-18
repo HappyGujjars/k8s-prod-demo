@@ -1,0 +1,49 @@
+.redisCard {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background: linear-gradient(
+    160deg,
+    rgba(249, 115, 22, 0.12),
+    rgba(17, 24, 39, 0.95) 55%
+  );
+  border-color: rgba(249, 115, 22, 0.35);
+}
+
+.redisCardHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.badgeRedis {
+  background: rgba(249, 115, 22, 0.18);
+  color: #fdba74;
+  border: 1px solid rgba(249, 115, 22, 0.35);
+}
+
+.redisCountValue {
+  font-size: 3.25rem;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  margin: 18px 0 14px;
+  font-family: var(--font-mono);
+}
+
+.redisMeta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.sourcePill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #fdba74;
+}

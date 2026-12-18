@@ -1,0 +1,89 @@
+.authCard {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.authActive {
+  border-color: rgba(34, 197, 94, 0.35);
+  background: linear-gradient(
+    160deg,
+    rgba(34, 197, 94, 0.08),
+    rgba(17, 24, 39, 0.95) 60%
+  );
+}
+
+.authHeader,
+.authSessionRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.authHeader h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.authSessionInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.authUserLine {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.badgeAuth {
+  background: rgba(34, 197, 94, 0.16);
+  color: #86efac;
+  border: 1px solid rgba(34, 197, 94, 0.35);
+  width: fit-content;
+}
+
+.tabGroup {
+  display: inline-flex;
+  background: #0f172a;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  padding: 3px;
+  gap: 4px;
+}
+
+.tabBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  padding: 6px 12px;
+  border-radius: 7px;
+  font-size: 0.84rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.tabActive {
+  background: var(--primary);
+  color: #ffffff;
+}
+
+.authFormGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+
+.authSubmitCell {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 22px;
+}

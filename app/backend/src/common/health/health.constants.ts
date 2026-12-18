@@ -1,0 +1,1 @@
+export const HEALTH_SERVICE_TOKEN = Symbol('HEALTH_SERVICE_TOKEN');

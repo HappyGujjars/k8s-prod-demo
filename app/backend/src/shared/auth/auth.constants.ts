@@ -1,0 +1,1 @@
+export const JWT_KEY_SERVICE_TOKEN = Symbol('JWT_KEY_SERVICE_TOKEN');

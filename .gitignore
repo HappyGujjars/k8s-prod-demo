@@ -1,0 +1,60 @@
+# ==================================================
+# Happy Platform (k8s-prod-demo) Root .gitignore
+# ==================================================
+
+# Environment files & local secrets
+.env
+.env.*
+!.env.example
+*.local.env
+*.pem
+*.key
+*.crt
+*.csr
+*.p12
+kubeconfig
+*.kubeconfig
+
+# Kubernetes / Helm local overrides & packaged charts
+*.tgz
+*.local.yaml
+*.local.yml
+.helm/
+
+# Node.js / App build & cache artifacts (defense in depth)
+node_modules/
+dist/
+dist-ssr/
+build/
+coverage/
+.nyc_output/
+*.tsbuildinfo
+
+# Logs & temporary files
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+.temp/
+.tmp/
+*.pid
+*.seed
+*.pid.lock
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Editors & IDEs
+.idea/
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+*.swp
+*.swo
+*~

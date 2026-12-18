@@ -1,0 +1,69 @@
+.tableHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+
+  h2 {
+    margin: 0;
+    font-size: 1.05rem;
+    font-weight: 600;
+  }
+}
+
+.tableScroll {
+  overflow-x: auto;
+}
+
+.userTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+
+  th {
+    text-align: left;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border-strong);
+    color: var(--text-muted);
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+
+  td {
+    padding: 12px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: middle;
+  }
+}
+
+.emptyCell {
+  text-align: center;
+  padding: 36px 12px !important;
+  color: var(--text-muted);
+}
+
+.statusDot {
+  font-size: 0.82rem;
+  font-weight: 500;
+}
+
+.statusActive {
+  color: #86efac;
+}
+
+.statusInactive {
+  color: #fca5a5;
+}
+
+.actionsCol {
+  text-align: right;
+}
+
+.paginationBar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-top: 14px;
+}

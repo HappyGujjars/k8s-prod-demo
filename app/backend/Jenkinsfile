@@ -1,0 +1,56 @@
+pipeline {
+    agent any
+
+    environment {
+        HARBOR_HOST = "172.19.0.1:80"
+        IMAGE_NAME  = "${HARBOR_HOST}/backend/app"
+        IMAGE_TAG   = "${env.BUILD_NUMBER}"
+    }
+
+    stages {
+        stage('Checkout') {
+            steps {
+                checkout scm
+            }
+        }
+
+        stage('Build Image') {
+            steps {
+                sh "docker build -t ${IMAGE_NAME}:${IMAGE_TAG} ."
+            }
+        }
+
+        stage('Push to Harbor') {
+            steps {
+                withVault(
+                    configuration: [vaultCredentialId: 'vault-approle-backend'],
+                    vaultSecrets: [[
+                        path: 'secret/jenkins/harbor/backend',
+                        secretValues: [
+                            [envVar: 'HARBOR_USER', vaultKey: 'username'],
+                            [envVar: 'HARBOR_PASS', vaultKey: 'password']
+                        ]
+                    ]]
+                ) {
+                    sh '''
+                        echo "$HARBOR_PASS" | docker login ${HARBOR_HOST} -u "$HARBOR_USER" --password-stdin
+                        docker push ${IMAGE_NAME}:${IMAGE_TAG}
+                        docker logout ${HARBOR_HOST}
+                    '''
+                }
+            }
+        }
+    }
+
+    post {
+        always {
+            sh "docker rmi ${IMAGE_NAME}:${IMAGE_TAG} || true"
+        }
+        success {
+            echo "Image pushed successfully: ${IMAGE_NAME}:${IMAGE_TAG}"
+        }
+        failure {
+            echo "Pipeline failed — check logs above"
+        }
+    }
+}

@@ -1,0 +1,209 @@
+pipeline {
+    agent any
+
+    environment {
+        VAULT_ADDR          = "http://172.19.0.1:8200"
+        DEFAULT_HARBOR_HOST = "172.19.0.1:80"
+        IMAGE_REPO          = "frontend/app"
+        IMAGE_TAG           = "${env.BUILD_NUMBER}"
+
+        GITOPS_DEFAULT_REPO = "https://github.com/HappyGujjars/gitops.git"
+        GITOPS_BRANCH       = "main"
+    }
+
+    stages {
+        stage('Checkout') {
+            steps {
+                checkout scm
+            }
+        }
+
+        stage('Build Image') {
+            steps {
+                sh "docker build -t ${IMAGE_REPO}:${IMAGE_TAG} ."
+            }
+        }
+
+        stage('Push to Harbor') {
+            steps {
+                withVault(
+                    configuration: [
+                        vaultUrl: env.VAULT_ADDR,
+                        vaultCredentialId: 'vault-self-learning-harbor-secret-id',
+                        engineVersion: 2
+                    ],
+                    vaultSecrets: [[
+                        path: 'secret/self-learning/frontend/harbor',
+                        engineVersion: 2,
+                        secretValues: [
+                            [envVar: 'HARBOR_USER', vaultKey: 'username'],
+                            [envVar: 'HARBOR_PASS', vaultKey: 'password'],
+                            [envVar: 'HARBOR_HOST', vaultKey: 'host']
+                        ]
+                    ]]
+                ) {
+                    echo "$HARBOR_USER"
+                    echo "$HARBOR_PASS"
+                    echo "$HARBOR_HOST"
+                    sh '''#!/usr/bin/env bash
+                        set +x
+                        set -euo pipefail
+
+                        HARBOR_HOST="${HARBOR_HOST:-$DEFAULT_HARBOR_HOST}"
+                        HARBOR_HOST="${HARBOR_HOST#http://}"
+                        HARBOR_HOST="${HARBOR_HOST#https://}"
+                        HARBOR_HOST="${HARBOR_HOST%/}"
+                        HARBOR_HOST="${HARBOR_HOST:-$DEFAULT_HARBOR_HOST}"
+
+                        if [ -z "${HARBOR_USER:-}" ] || [ -z "${HARBOR_PASS:-}" ]; then
+                            echo "ERROR: Harbor username/password missing in Vault at secret/self-learning/frontend/harbor" >&2
+                            exit 1
+                        fi
+
+                        TARGET_IMAGE="${HARBOR_HOST}/${IMAGE_REPO}:${IMAGE_TAG}"
+                        printf '%s\\n' "$TARGET_IMAGE" > .target-image
+
+                        docker tag "${IMAGE_REPO}:${IMAGE_TAG}" "$TARGET_IMAGE"
+                        printf '%s' "$HARBOR_PASS" | docker login "$HARBOR_HOST" -u "$HARBOR_USER" --password-stdin
+                        docker push "$TARGET_IMAGE"
+                        docker logout "$HARBOR_HOST" >/dev/null 2>&1 || true
+                    '''
+                }
+            }
+        }
+
+        stage('Update GitOps Manifest') {
+            steps {
+                withVault(
+                    configuration: [
+                        vaultUrl: env.VAULT_ADDR,
+                        vaultCredentialId: 'vault-self-learning-gitops-secret-id',
+                        engineVersion: 2
+                    ],
+                    vaultSecrets: [[
+                        path: 'secret/self-learning/gitops/push',
+                        engineVersion: 2,
+                        secretValues: [
+                            [envVar: 'GIT_USER', vaultKey: 'username'],
+                            [envVar: 'GIT_TOKEN', vaultKey: 'token'],
+                            [envVar: 'GITOPS_REPO_URL', vaultKey: 'repo_url']
+                        ]
+                    ]]
+                ) {
+                    sh '''#!/usr/bin/env bash
+                        set +x
+                        set -euo pipefail
+
+                        if [ ! -f .target-image ]; then
+                            echo "ERROR: .target-image file not found from Push to Harbor stage" >&2
+                            exit 1
+                        fi
+                        TARGET_IMAGE="$(cat .target-image)"
+
+                        GITOPS_REPO_URL="${GITOPS_REPO_URL:-$GITOPS_DEFAULT_REPO}"
+                        if [ -z "${GIT_USER:-}" ] || [ -z "${GIT_TOKEN:-}" ]; then
+                            echo "ERROR: GitOps username/token missing in Vault at secret/self-learning/gitops/push" >&2
+                            exit 1
+                        fi
+
+                        TMP_DIR="$(mktemp -d)"
+                        ASKPASS_SCRIPT="$(mktemp)"
+                        cleanup_all() {
+                            rm -rf "$TMP_DIR" "$ASKPASS_SCRIPT"
+                        }
+                        trap cleanup_all EXIT
+
+                        cat > "$ASKPASS_SCRIPT" <<'EOF'
+#!/usr/bin/env sh
+case "$1" in
+  *Username*) printf '%s\\n' "$GIT_ASKPASS_USER" ;;
+  *)          printf '%s\\n' "$GIT_ASKPASS_TOKEN" ;;
+esac
+EOF
+                        chmod 700 "$ASKPASS_SCRIPT"
+
+                        export GIT_ASKPASS="$ASKPASS_SCRIPT"
+                        export GIT_TERMINAL_PROMPT=0
+                        export GIT_ASKPASS_USER="$GIT_USER"
+                        export GIT_ASKPASS_TOKEN="$GIT_TOKEN"
+
+                        git clone --branch "$GITOPS_BRANCH" --depth 1 "$GITOPS_REPO_URL" "$TMP_DIR/gitops"
+
+                        if [ -f "$TMP_DIR/gitops/frontend-deployment.yaml" ]; then
+                            MANIFEST_FILE="$TMP_DIR/gitops/frontend-deployment.yaml"
+                        elif [ -f "$TMP_DIR/gitops/manifests/frontend-deployment.yaml" ]; then
+                            MANIFEST_FILE="$TMP_DIR/gitops/manifests/frontend-deployment.yaml"
+                        elif [ -f "$TMP_DIR/gitops/gitops/manifests/frontend-deployment.yaml" ]; then
+                            MANIFEST_FILE="$TMP_DIR/gitops/gitops/manifests/frontend-deployment.yaml"
+                        else
+                            echo "ERROR: frontend-deployment.yaml not found in GitOps repo" >&2
+                            exit 1
+                        fi
+
+                        if ! grep -q "frontend/app:" "$MANIFEST_FILE"; then
+                            echo "ERROR: Expected frontend/app image line not found in ${MANIFEST_FILE}" >&2
+                            exit 1
+                        fi
+
+                        awk -v img="$TARGET_IMAGE" '
+                            $1 == "image:" && index($0, "frontend/app:") > 0 {
+                                match($0, /^[[:space:]]*/)
+                                indent = substr($0, 1, RLENGTH)
+                                print indent "image: " img
+                                updated = 1
+                                next
+                            }
+                            $1 != "image:" && index($0, "frontend/app:") > 0 {
+                                print "          image: " img
+                                updated = 1
+                                next
+                            }
+                            { print }
+                            END {
+                                if (!updated) exit 1
+                            }
+                        ' "$MANIFEST_FILE" > "${MANIFEST_FILE}.tmp"
+                        mv "${MANIFEST_FILE}.tmp" "$MANIFEST_FILE"
+
+                        if ! grep -qE "^[[:space:]]+image: ${TARGET_IMAGE}$" "$MANIFEST_FILE"; then
+                            echo "ERROR: Manifest validation failed — expected 'image: ${TARGET_IMAGE}' in ${MANIFEST_FILE}" >&2
+                            exit 1
+                        fi
+
+                        cd "$TMP_DIR/gitops"
+                        if git diff --quiet; then
+                            echo "No changes detected in ${MANIFEST_FILE}; skipping commit."
+                        else
+                            git config user.name "Jenkins CI"
+                            git config user.email "jenkins@self-learning.local"
+                            git add "$MANIFEST_FILE"
+                            git commit -m "ci(frontend): update image to ${TARGET_IMAGE}"
+                            git push origin "$GITOPS_BRANCH"
+                            echo "Updated GitOps manifest with image: ${TARGET_IMAGE}"
+                        fi
+                    '''
+                }
+            }
+        }
+    }
+
+    post {
+        always {
+            sh '''#!/usr/bin/env bash
+                set +x
+                if [ -f .target-image ]; then
+                    TARGET_IMAGE="$(cat .target-image)"
+                    docker rmi "$TARGET_IMAGE" >/dev/null 2>&1 || true
+                    rm -f .target-image
+                fi
+                docker rmi "${IMAGE_REPO}:${IMAGE_TAG}" >/dev/null 2>&1 || true
+            '''
+        }
+        success {
+            echo "Frontend image built, pushed to Harbor, and GitOps manifest updated for tag ${IMAGE_TAG}."
+        }
+        failure {
+            echo "Pipeline failed — check logs above"
+        }
+    }
+}
