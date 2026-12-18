@@ -1,0 +1,33 @@
+# Cilium on kind (happy-platform). Sirf defaults se alag values.
+
+ipam:
+  mode: kubernetes          # pod IPs node ke podCIDR se (kind isi ke saath simple chalta hai)
+
+operator:
+  replicas: 1               # kind par ek kaafi; default 2 ek node par Pending reh sakta hai
+
+image:
+  pullPolicy: IfNotPresent  # har restart par dobara download mat karo
+
+kubeProxyReplacement: false # kind mein kube-proxy chal raha hai; replacement baad mein seekhenge
+
+# Istio ambient (Saturday) ke saath chalne ke liye zaroori:
+cni:
+  exclusive: false          # Cilium doosre CNI configs (istio-cni) ko delete na kare
+socketLB:
+  hostNamespaceOnly: true   # pod ke andar socket-level LB band, warna ambient redirection bypass ho jaata
+
+hubble:
+  enabled: true
+  tls:
+    enabled: true
+    auto:
+      enabled: true
+      method: cronJob       # certs auto-rotate honge (agar cert-manager ho to 'certManager' likhein)
+  relay:
+    enabled: true           # poore cluster ke flows ek jagah (hubble CLI isi se baat karta)
+    tls:
+      server:
+        enabled: true       # yahi wo warning fix karta hai
+  ui:
+    enabled: true
